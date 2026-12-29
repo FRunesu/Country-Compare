@@ -1,5 +1,11 @@
-generator client { provider = "prisma-client-js" }
-datasource db { provider = "postgresql" url = env("DATABASE_URL") }
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
 
 model Location {
   id String @id @default(cuid())
@@ -43,7 +49,31 @@ model CostProfile {
   source String
   lastUpdated DateTime
 }
-model JobMarket { id String @id @default(cuid()); locationId String; location Location @relation(fields: [locationId], references: [id], onDelete: Cascade); role String; tier String; salaryLow Float; salaryHigh Float; demand String; source String; lastUpdated DateTime }
-model HiddenCost { id String @id @default(cuid()); locationId String; location Location @relation(fields: [locationId], references: [id], onDelete: Cascade); label String; detail String }
-model DataSnapshot { id String @id @default(cuid()); dataset String; source String; lastUpdated DateTime; payload Json; @@unique([dataset, source]) }
+model JobMarket {
+  id String @id @default(cuid())
+  locationId String
+  location Location @relation(fields: [locationId], references: [id], onDelete: Cascade)
+  role String
+  tier String
+  salaryLow Float
+  salaryHigh Float
+  demand String
+  source String
+  lastUpdated DateTime
+}
+model HiddenCost {
+  id String @id @default(cuid())
+  locationId String
+  location Location @relation(fields: [locationId], references: [id], onDelete: Cascade)
+  label String
+  detail String
+}
+model DataSnapshot {
+  id String @id @default(cuid())
+  dataset String
+  source String
+  lastUpdated DateTime
+  payload Json
+  @@unique([dataset, source])
+}
 
