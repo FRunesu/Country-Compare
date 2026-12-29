@@ -1,0 +1,6 @@
+import { PrismaClient } from '@prisma/client';
+import { locations } from '../lib/data';
+const prisma = new PrismaClient();
+async function main(){ for(const item of locations){ const location=await prisma.location.upsert({where:{slug:item.slug},update:{city:item.city,region:item.region,country:item.country,countryCode:item.countryCode,currency:item.currency},create:{slug:item.slug,city:item.city,region:item.region,country:item.country,countryCode:item.countryCode,currency:item.currency}}); await prisma.taxProfile.upsert({where:{locationId:location.id},update:{federalBrackets:item.tax.federalBrackets,regionalBrackets:item.tax.regionalBrackets,socialRate:item.tax.socialRate,socialCap:item.tax.socialCap,healthMonthly:item.tax.healthMonthly,source:'ReloParity seed',lastUpdated:new Date()},create:{locationId:location.id,federalBrackets:item.tax.federalBrackets,regionalBrackets:item.tax.regionalBrackets,socialRate:item.tax.socialRate,socialCap:item.tax.socialCap,healthMonthly:item.tax.healthMonthly,source:'ReloParity seed',lastUpdated:new Date()}}); await prisma.costProfile.upsert({where:{locationId:location.id},update:{...item.costs,source:'ReloParity seed',lastUpdated:new Date()},create:{locationId:location.id,...item.costs,source:'ReloParity seed',lastUpdated:new Date()}}); } }
+main().finally(()=>prisma.$disconnect());
+
