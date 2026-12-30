@@ -6,7 +6,7 @@ import { defaultLifestyle, getLocation, locations } from '../../lib/data';
 
 const money = (n:number, currency='USD') => new Intl.NumberFormat('en-US',{style:'currency',currency,maximumFractionDigits:0}).format(n);
 const pct = (n:number) => `${Math.max(0,n).toFixed(1)}%`;
-type Market = { buyingPowerRatio:number; fx:{rate:number|null;date:string;source:string}; sources:{name:string;cadence:string;updated?:string}[] };
+type Market = { buyingPowerRatio:number; pppRatio:number; cpiAdjustment:number; fxEquivalentRatio:number|null; fx:{rate:number|null;date:string;source:string}; sources:{name:string;cadence:string;updated?:string}[] };
 
 function SelectBox({label,value,onChange,options}:{label:string;value:string;onChange:(v:string)=>void;options:{value:string;label:string}[]}) { return <label className="field"><span>{label}</span><select value={value} onChange={e=>onChange(e.target.value)}>{options.map(o=><option key={o.value} value={o.value}>{o.label}</option>)}</select><ChevronDown size={16}/></label>; }
 function Slider({label,value,min,max,step=10,onChange,suffix=''}:{label:string;value:number;min:number;max:number;step?:number;onChange:(v:number)=>void;suffix?:string}) { return <div className="slider-wrap"><div className="slider-label"><span>{label}</span><strong>{suffix}{value.toLocaleString()}</strong></div><input type="range" min={min} max={max} step={step} value={value} onChange={e=>onChange(Number(e.target.value))}/></div>; }
