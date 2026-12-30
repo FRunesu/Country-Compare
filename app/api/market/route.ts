@@ -10,11 +10,13 @@ async function fetchJson<T>(url: string, revalidate: number): Promise<T> {
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
-  const from = (searchParams.get('from') || 'CAN').toUpperCase();
-  const to = (searchParams.get('to') || 'ZWE').toUpperCase();
+  const from = (searchParams.get('from') || 'CA').toUpperCase();
+  const to = (searchParams.get('to') || 'ZW').toUpperCase();
+  const fxFrom = (searchParams.get('fxFrom') || 'CAD').toUpperCase();
+  const fxTo = (searchParams.get('fxTo') || 'USD').toUpperCase();
   try {
     const [fx, fromPpp, toPpp, fromCpi, toCpi] = await Promise.all([
-      fetchJson<{ date: string; rates: Record<string, number> }>(`https://api.frankfurter.app/latest?from=${from === 'USA' ? 'USD' : from}&to=${to === 'ZWE' ? 'USD' : to}`, 86400),
+      fetchJson<{ date: string; rates: Record<string, number> }>(`https://api.frankfurter.app/latest?from=${fxFrom}&to=${fxTo}`, 86400),
       fetchJson<[WorldBankRow[], WorldBankRow[]]>(`https://api.worldbank.org/v2/country/${from}/indicator/PA.NUS.PPP?format=json&per_page=10`, 31536000),
       fetchJson<[WorldBankRow[], WorldBankRow[]]>(`https://api.worldbank.org/v2/country/${to}/indicator/PA.NUS.PPP?format=json&per_page=10`, 31536000),
       fetchJson<[WorldBankRow[], WorldBankRow[]]>(`https://api.worldbank.org/v2/country/${from}/indicator/FP.CPI.TOTL?format=json&per_page=10`, 31536000),
