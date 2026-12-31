@@ -39,7 +39,9 @@ export async function GET(request: Request) {
       origin: { iso3: from, ppp: origin.value, year: origin.date },
       target: { iso3: to, ppp: target.value, year: target.date },
       fx: { rate: fxRate, date: fx.time_last_update_utc ?? new Date().toISOString(), source: 'ExchangeRate-API open endpoint' },
-      buyingPowerRatio: pppRatio * cpiAdjustment,
+      // PPP is already a price-level-adjusted conversion factor. Multiplying it
+      // by CPI again double-counts inflation and can produce absurd results.
+      buyingPowerRatio: pppRatio,
       pppRatio,
       cpiAdjustment,
       fxEquivalentRatio: fxRate,
