@@ -19,12 +19,14 @@ export async function GET(request: Request) {
   const fxFrom = (searchParams.get('fxFrom') || 'CAD').toUpperCase();
   const fxTo = (searchParams.get('fxTo') || 'USD').toUpperCase();
   try {
-    const [fx, fromPpp, toPpp, fromCpi, toCpi] = await Promise.all([
+    const [fx, fromPpp, toPpp, fromCpi, toCpi, fromRate, toRate] = await Promise.all([
       fetchJson<{ time_last_update_utc?: string; rates: Record<string, number> }>(`https://open.er-api.com/v6/latest/${fxFrom}`, 86400),
       fetchJson<[WorldBankRow[], WorldBankRow[]]>(`https://api.worldbank.org/v2/country/${fromWorldBank}/indicator/PA.NUS.PPP?format=json&per_page=10`, 31536000),
       fetchJson<[WorldBankRow[], WorldBankRow[]]>(`https://api.worldbank.org/v2/country/${toWorldBank}/indicator/PA.NUS.PPP?format=json&per_page=10`, 31536000),
       fetchJson<[WorldBankRow[], WorldBankRow[]]>(`https://api.worldbank.org/v2/country/${fromWorldBank}/indicator/FP.CPI.TOTL?format=json&per_page=10`, 31536000),
       fetchJson<[WorldBankRow[], WorldBankRow[]]>(`https://api.worldbank.org/v2/country/${toWorldBank}/indicator/FP.CPI.TOTL?format=json&per_page=10`, 31536000),
+      fetchJson<[WorldBankRow[], WorldBankRow[]]>(`https://api.worldbank.org/v2/country/${fromWorldBank}/indicator/PA.NUS.FCR?format=json&per_page=10`, 31536000),
+      fetchJson<[WorldBankRow[], WorldBankRow[]]>(`https://api.worldbank.org/v2/country/${toWorldBank}/indicator/PA.NUS.FCR?format=json&per_page=10`, 31536000),
     ]);
     const origin = fromPpp[1]?.find(row => row.value != null);
     const target = toPpp[1]?.find(row => row.value != null);
@@ -35,8 +37,22 @@ export async function GET(request: Request) {
     const pppRatio = target.value / origin.value;
     const fxRate = fx.rates[fxTo] ?? null;
     if (!fxRate) throw new Error(`FX rate unavailable for ${fxFrom}/${fxTo}`);
+    const originRate = fromRate[1]?.find(row => row.value != null)?.value ?? null;
+    const targetRate = toRate[1]?.find(row => row.value != null)?.value ?? null;
     const pppCurrencyCompatible = pppCurrency[fromWorldBank] === fxFrom && pppCurrency[toWorldBank] === fxTo;
-    const buyingPowerRatio = pppCurrencyCompatible ? pppRatio : fxRate;
+    const sourceUsdRate = fxFrom === 'USD' ? 1 : (fx.rates.USD ?? null);
+    const usdToTargetRate = fxFrom === 'USD' ? fxRate : (sourceUsdRate ? fxRate / sourceUsdRate : null);
+    let buyingPowerRatio = pppCurrencyCompatible ? pppRatio : fxRate;
+    let buyingPowerMethod = pppCurrencyCompatible ? 'PPP comparison' : 'FX fallback — PPP data unavailable for these currency units';
+    // When the entered salary is USD but the World Bank PPP factor is in a
+    // different local currency (notably Zimbabwe/ZWL), derive a USD price level
+    // from PPP ÷ official exchange rate, then convert the target basket value.
+    if (!pppCurrencyCompatible && sourceUsdRate && originRate && targetRate && usdToTargetRate && pppCurrency[toWorldBank]) {
+      const originPriceLevelUsd = origin.value / originRate;
+      const targetPppInOutputCurrency = pppCurrency[toWorldBank] === fxTo ? target.value : target.value / targetRate * usdToTargetRate;
+      buyingPowerRatio = targetPppInOutputCurrency / originPriceLevelUsd;
+      buyingPowerMethod = 'World Bank PPP + exchange-rate price level';
+    }
     return NextResponse.json({
       ok: true,
       origin: { iso3: from, ppp: origin.value, year: origin.date },
@@ -45,7 +61,7 @@ export async function GET(request: Request) {
       // PPP is already a price-level-adjusted conversion factor. Multiplying it
       // by CPI again double-counts inflation and can produce absurd results.
       buyingPowerRatio,
-      buyingPowerMethod: pppCurrencyCompatible ? 'PPP comparison' : 'FX fallback — PPP currency mismatch',
+      buyingPowerMethod,
       pppCurrencyCompatible,
       pppRatio,
       cpiAdjustment,
@@ -54,6 +70,7 @@ export async function GET(request: Request) {
       sources: [
         { name: 'World Bank ICP PPP conversion factor', cadence: 'annual', updated: origin.date },
         { name: 'World Bank Consumer Price Index', cadence: 'annual', updated: originCpi?.date ?? targetCpi?.date },
+        { name: 'World Bank official exchange rate', cadence: 'annual', updated: fromRate[1]?.find(row => row.value != null)?.date ?? toRate[1]?.find(row => row.value != null)?.date },
         { name: 'ExchangeRate-API open exchange rate', cadence: 'daily', updated: fx.time_last_update_utc ?? new Date().toISOString() },
       ],
     }, { headers: { 'Cache-Control': 's-maxage=86400, stale-while-revalidate=604800' } });
