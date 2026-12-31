@@ -30,7 +30,11 @@ const multipliers: Record<string, number> = {
 };
 
 function numbers(range: string) {
-  const values = range.match(/[\d,.]+/g)?.map(value => Number(value.replace(/,/g, ''))) ?? [0, 0];
+  const values = [...range.matchAll(/[\d,.]+\s*([km])?/gi)].map(match => {
+    const number = Number(match[0].replace(/,/g, '').replace(/[km]/gi, '').trim());
+    const suffix = match[1]?.toLowerCase();
+    return number * (suffix === 'm' ? 1_000_000 : suffix === 'k' ? 1_000 : 1);
+  });
   return { low: values[0] ?? 0, high: values[1] ?? values[0] ?? 0 };
 }
 
