@@ -43,9 +43,9 @@ export function supportedRoles() { return roles; }
 export function getJobMarket(role: string, slug: string): JobMarket {
   const location = getLocation(slug);
   const normalized = role.trim().toLowerCase();
-  const matchedRole = roles.find(item => item.toLowerCase() === normalized) ?? 'Software Engineer';
+  const matchedRole = role.trim() || 'Software Engineer';
   const base = numbers(location.job.range);
-  const factor = multipliers[matchedRole.toLowerCase()] ?? 1;
+  const factor = multipliers[normalized] ?? Object.entries(multipliers).find(([name]) => normalized.includes(name))?.[1] ?? 1;
   const low = Math.round(base.low * factor);
   const high = Math.round(base.high * factor);
   const spread = high - low;
