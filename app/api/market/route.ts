@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 
 type WorldBankRow = { countryiso3code?: string; date?: string; value?: number | null };
 const iso3: Record<string,string> = { US:'USA', CA:'CAN', GB:'GBR', DE:'DEU', PT:'PRT', AE:'ARE', AU:'AUS', ZA:'ZAF', ZW:'ZWE', SG:'SGP' };
+const pppCurrency: Record<string,string> = { USA:'USD', CAN:'CAD', GBR:'GBP', DEU:'EUR', PRT:'EUR', ARE:'AED', AUS:'AUD', ZAF:'ZAR', ZWE:'ZWL', SGP:'SGD' };
 
 async function fetchJson<T>(url: string, revalidate: number): Promise<T> {
   const response = await fetch(url, { next: { revalidate } });
@@ -34,6 +35,8 @@ export async function GET(request: Request) {
     const pppRatio = target.value / origin.value;
     const fxRate = fx.rates[fxTo] ?? null;
     if (!fxRate) throw new Error(`FX rate unavailable for ${fxFrom}/${fxTo}`);
+    const pppCurrencyCompatible = pppCurrency[fromWorldBank] === fxFrom && pppCurrency[toWorldBank] === fxTo;
+    const buyingPowerRatio = pppCurrencyCompatible ? pppRatio : fxRate;
     return NextResponse.json({
       ok: true,
       origin: { iso3: from, ppp: origin.value, year: origin.date },
@@ -41,7 +44,9 @@ export async function GET(request: Request) {
       fx: { rate: fxRate, date: fx.time_last_update_utc ?? new Date().toISOString(), source: 'ExchangeRate-API open endpoint' },
       // PPP is already a price-level-adjusted conversion factor. Multiplying it
       // by CPI again double-counts inflation and can produce absurd results.
-      buyingPowerRatio: pppRatio,
+      buyingPowerRatio,
+      buyingPowerMethod: pppCurrencyCompatible ? 'PPP comparison' : 'FX fallback — PPP currency mismatch',
+      pppCurrencyCompatible,
       pppRatio,
       cpiAdjustment,
       fxEquivalentRatio: fxRate,
